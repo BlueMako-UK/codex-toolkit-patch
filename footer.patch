@@ -4,11 +4,77 @@
  const plugin = require("@opencode/plugin")
  const ui = require("@opencode/ui")
 -const { quotaColor, badgeColor, quotaSummary, summaryBadge, percentage, quotaBadge, quotaWindows, remaining, resetTime, resetSubtitle } = require("./quota-display")
-+const { quotaColor, badgeColor, quotaSummary, percentage, quotaBadge, quotaWindows, remaining, resetTime, resetSubtitle } = require("./quota-display")
++const { quotaColor, badgeColor, quotaBadge, quotaWindows, remaining, resetTime } = require("./quota-display")
  const { quotaAccountCache, quotaRefresh, quotaPolling } = require("./quota-refresh")
  const { resetCreditAttempts, accountExportError } = require("./workflows")
  
-@@ -106,7 +106,7 @@
+@@ -37,65 +37,6 @@
+   ])
+ }
+ 
+-function ringSvg(percent, color) {
+-  const circle = '<circle cx="50" cy="50" r="45"'
+-  let arc = ""
+-  if (percent >= 100) arc = `${circle} stroke="${color}"/>`
+-  else if (percent > 0) {
+-    const angle = percent * Math.PI / 50
+-    const x = 50 + 45 * Math.sin(angle), y = 50 - 45 * Math.cos(angle)
+-    arc = `<path stroke="${color}" d="M 50 5 A 45 45 0 ${percent > 50 ? 1 : 0} 1 ${x} ${y}"/>`
+-  }
+-  return `<svg xmlns="http://www.w3.org/2000/svg" width="304" height="304" viewBox="0 0 100 100" fill="none" stroke-width="9">${circle} stroke="#888888" stroke-opacity="0.28"/>${arc}</svg>`
+-}
+-
+-function quotaRings(images) {
+-  const cache = new Map()
+-  function chart(name, percent, scheme) {
+-    const color = quotaColor(percent, scheme)
+-    let entry = cache.get(name)
+-    if (!entry || entry.percent !== percent || entry.color !== color) {
+-      if (entry?.image) images.Release(entry.image)
+-      entry = { percent, color, image: images.FromSvg(ringSvg(percent, color)) }
+-      cache.set(name, entry)
+-    }
+-    const size = 76
+-    const pin = { left: 0, top: 0 }
+-    return ui.col({ align: "center", grow: 1, gap: 7 }, [
+-      ui.text(name, { size: 13, weight: "semibold" }),
+-      ui.col({ w: size, h: size, align: "center", justify: "center" }, [
+-        entry.image
+-          ? ui.surface({ image: entry.image, pin, w: size, h: size, placeholder: "#00000000" })
+-          : ui.box({ pin, w: size, h: size, radius: size, border: "border-base", borderWidth: 5 }, []),
+-        ui.text(percentage(percent), { size: 16, weight: "semibold", color }),
+-      ]),
+-    ])
+-  }
+-  function dispose() {
+-    for (const entry of cache.values()) if (entry.image) images.Release(entry.image)
+-    cache.clear()
+-  }
+-  return { chart, dispose }
+-}
+-
+-function summarySection(summary, subtitle, rings, scheme) {
+-  const { ready, total, exhausted, stale, unknown, five, weekly, equivalent } = summary
+-  const counts = [`${ready} of ${total} accounts ready`]
+-  if (exhausted) counts.push(`${exhausted} exhausted`)
+-  if (stale) counts.push(`${stale} stale`)
+-  if (unknown) counts.push(`${unknown} unavailable or incomplete`)
+-  const capacity = five === null ? "" : `${equivalent} full 5h ${equivalent === "1.0" ? "quota" : "quotas"} remaining`
+-  return ui.col({ w: "full", align: "center", gap: 9 }, [
+-    ui.row({ w: "full", gap: 12 }, [
+-      rings.chart("5h remaining", five, scheme),
+-      rings.chart("Weekly remaining", weekly, scheme),
+-    ]),
+-    ...(capacity ? [ui.text(capacity, { size: 13, weight: "semibold" })] : []),
+-    ui.text(counts.join(" · "), { size: 13, wrap: true }),
+-    ...(subtitle ? [ui.text(subtitle, { ...muted, size: 12 })] : []),
+-  ])
+-}
+-
+ function usageWindow(name, window, i18n, now, scheme) {
+   const percent = remaining(window)
+   return ui.col({ w: "full", gap: 3 }, [
+@@ -106,7 +47,7 @@
  }
  
  module.exports = plugin.defineWindow(ctx => {
@@ -17,7 +83,15 @@
    const changed = ctx.CreateSignal()
    const redeemCredit = resetCreditAttempts(new Map(), () => System.RandomId())
    let scheme = ctx.services.Theme.Current().scheme
-@@ -189,11 +189,11 @@
+@@ -114,7 +55,6 @@
+     scheme = theme.scheme
+     changed.Fire()
+   })
+-  const rings = quotaRings(ctx.services.Images)
+   const accountCache = quotaAccountCache()
+   let scope
+   let disposed = false
+@@ -189,11 +129,11 @@
  
    function showPopover() {
      if (scope) setMenu(scope)
@@ -33,7 +107,7 @@
      })
    }
  
-@@ -217,9 +217,11 @@
+@@ -217,9 +157,11 @@
    }
  
    async function act(target, account, redeem) {
@@ -46,7 +120,7 @@
      changed.Fire()
      try {
        if (redeem) {
-@@ -236,7 +238,6 @@
+@@ -236,7 +178,6 @@
        } else {
          await rpc(target, "switchAccount", { id: account.id })
          if (current(target)) {
@@ -54,7 +128,7 @@
            Toast.Success(`Switched to ${account.label}`)
          }
        }
-@@ -256,30 +257,27 @@
+@@ -256,30 +197,27 @@
    }
  
    ctx.AddSlot({
@@ -95,7 +169,25 @@
        })
      },
    })
-@@ -356,6 +354,7 @@
+@@ -317,8 +255,6 @@
+           text: "Retry", size: "small", disabled: !live || !!target.pending,
+           onPress: () => { if (current(target) && Server.IsLive() && !target.pending) return target.quotas.refreshManual() },
+         })
+-        const subtitle = resetSubtitle(target.accounts, now, (reset, includeDate) =>
+-          I18n.Date(reset, includeDate ? "dateTime" : "time"))
+         const children = [
+           ui.row({ w: "full", justify: "between", align: "center", gap: 6, raise: usageMenuOpen }, [
+             ui.text(title, { size: 14, weight: "semibold" }),
+@@ -340,8 +276,6 @@
+             ])] : []),
+           ]),
+         ]
+-        const totals = quotaSummary(target.accounts)
+-        if (totals) children.push(summarySection(totals, subtitle, rings, scheme))
+         if (!live) {
+           children.push(ui.text(target.accounts
+             ? "Server disconnected. Showing last checked values."
+@@ -356,6 +290,7 @@
          } else if (live && !target.accounts && !target.error) {
            children.push(ui.text("Loading Codex limits…", { color: "text-weak" }))
          }
@@ -103,7 +195,7 @@
          for (const account of target.accounts ?? []) {
            const ready = account.state === "ready"
            const expanded = target.openMenu === account.id
-@@ -368,12 +367,18 @@
+@@ -368,12 +303,18 @@
              ui.row({ w: "full", justify: "between", align: "center", wrap: true, gap: 6, raise: expanded }, [
                ui.row({ gap: 8, align: "center", shrink: true }, [
                  ui.text(account.label, { size: 13, weight: "semibold", wrap: true, shrink: true }),
@@ -123,6 +215,14 @@
                  ui.button({ key: menuKey, text: "⋯", label: `Actions for ${account.label}`, size: "small",
                    variant: "ghost", pressed: expanded,
                    onPress: () => setMenu(target, target.openMenu === account.id ? undefined : account.id) }),
+@@ -456,7 +397,6 @@
+   Sessions.RoutedChanged.Connect(route)
+   ctx.Disposing.Connect(() => {
+     disposed = true
+-    rings.dispose()
+     close()
+     scope?.runs.dispose()
+     scope?.quotas.dispose()
 --- a/quota-display.js
 +++ b/quota-display.js
 @@ -35,13 +35,13 @@
