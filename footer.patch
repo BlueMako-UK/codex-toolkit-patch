@@ -1,0 +1,98 @@
+--- a/init.js
++++ b/init.js
+@@ -1,6 +1,6 @@
+ const plugin = require("@opencode/plugin")
+ const ui = require("@opencode/ui")
+-const { quotaColor, badgeColor, quotaSummary, summaryBadge, percentage, quotaBadge, quotaWindows, remaining, resetTime, resetSubtitle } = require("./quota-display")
++const { quotaColor, badgeColor, quotaSummary, percentage, quotaBadge, quotaWindows, remaining, resetTime, resetSubtitle } = require("./quota-display")
+ const { quotaAccountCache, quotaRefresh, quotaPolling } = require("./quota-refresh")
+ const { resetCreditAttempts, accountExportError } = require("./workflows")
+ 
+@@ -106,7 +106,7 @@
+ }
+ 
+ module.exports = plugin.defineWindow(ctx => {
+-  const { Sessions, Server, Popover, Dialog, Layout, System, I18n, Toast } = ctx.services
++  const { Sessions, Server, Popover, Dialog, System, I18n, Toast } = ctx.services
+   const changed = ctx.CreateSignal()
+   const redeemCredit = resetCreditAttempts(new Map(), () => System.RandomId())
+   let scheme = ctx.services.Theme.Current().scheme
+@@ -189,11 +189,11 @@
+ 
+   function showPopover() {
+     if (scope) setMenu(scope)
+-    // Rune replaces the session header with the location bar in its narrow shell.
+-    const narrow = Layout.Narrow()
++    // /codex can still open from a chat where the OpenAI badge is hidden.
++    const showBadge = Sessions.Routed()?.providerId === "openai"
+     Popover.Open({
+-      id: "usage", anchorKey: narrow ? "narrow-location" : badgeKey, triggerKey: narrow ? undefined : badgeKey,
+-      side: "bottom", align: "end", gap: 6,
++      id: "usage", anchorKey: showBadge ? badgeKey : undefined, triggerKey: showBadge ? badgeKey : undefined,
++      side: "top", align: "end", gap: 6,
+     })
+   }
+ 
+@@ -256,30 +256,27 @@
+   }
+ 
+   ctx.AddSlot({
+-    id: "badge", at: "session.header", order: 9,
+-    render(view, props) {
+-      if (!props.active) return null
++    id: "badge", at: "window.bottom", order: 9,
++    render(view) {
+       const session = Sessions.Routed()
+-      if (!session || session.id !== props.sessionId) return null
+-      // The new header can render before RoutedChanged installs its scope.
++      if (session?.providerId !== "openai") return null
++      // The footer can render before RoutedChanged installs the new session's scope.
+       const target = scope?.id === session.id && scope.serverId === session.serverId &&
+         scope.directory === session.directory ? scope : undefined
+       const active = target ? target.active : accountCache.getActive(session.serverId)
+       const expanded = Popover.IsOpen("usage")
+-      const version = JSON.stringify([session.serverId, session.id, changed.Version(), !!props.compact, expanded])
++      const version = JSON.stringify([session.serverId, session.id, session.directory, changed.Version(), expanded])
+       return view.Memo(badgeKey, version, () => {
+-        const rows = target ? target.accounts : accountCache.get(JSON.stringify([session.serverId, session.directory]))
+-        const summary = quotaSummary(rows)
+-        const text = summary ? summaryBadge(summary, props.compact) : quotaBadge(active, props.compact)
++        const text = quotaBadge(active)
+         // Rune assigns the slot root its own key; keep the anchor on a child.
+-        return ui.row({ shrink: true }, [ui.row({
+-          key: badgeKey, label: `Show Codex usage: ${summary ? summaryBadge(summary) : quotaBadge(active)}`, role: "button", focusable: true,
+-          h: 26, px: 6, gap: 4, align: "center", maxW: 300, shrink: true, radius: 4,
++        return ui.row({ w: "full", justify: "end", px: 8 }, [ui.row({
++          key: badgeKey, label: `Show Codex usage: ${text}`, role: "button", focusable: true,
++          h: 26, px: 6, gap: 4, align: "center", maxW: 420, shrink: true, radius: 4,
+           fill: expanded ? "surface-hover" : undefined, hover: "surface-hover", onPress: () => {
+             if (scope?.id === session.id && scope.serverId === session.serverId && scope.directory === session.directory)
+               return toggle(scope)
+           },
+-        }, [ui.text(text, { size: 13, color: badgeColor(summary, active, scheme), truncate: true, shrink: true }), ui.text("▾", { size: 10 })])])
++        }, [ui.text(text, { size: 13, color: badgeColor(undefined, active, scheme), truncate: true, shrink: true }), ui.text("▴", { size: 10 })])])
+       })
+     },
+   })
+--- a/quota-display.js
++++ b/quota-display.js
+@@ -35,13 +35,13 @@
+   return quotaColor(summary ? summary.five ?? summary.weekly : remaining(badgeWindow(account)), scheme)
+ }
+ 
+-/** @param {import("../src/quota/rpc").QuotaAccount | undefined} [account] @param {boolean} [compact] */
+-function quotaBadge(account, compact = false) {
++/** @param {import("../src/quota/rpc").QuotaAccount | undefined} [account] */
++function quotaBadge(account) {
+   if (!account) return "Codex Usage"
+-  const label = compact ? "Codex" : `Codex · ${account.label}`
+-  if (account.state === "unavailable") return `${label} · Unavailable`
+-  const window = badgeWindow(account)
+-  const badge = window ? `${label} · ${windowDuration(window.minutes)} ${remaining(window)}%` : label
++  const windows = account.state === "unavailable" ? [] : account.windows
++  const five = remaining(windows.find(window => window.minutes === 300))
++  const week = remaining(windows.find(window => window.minutes === weeklyMinutes))
++  const badge = `${account.label} · 5h ${percentage(five)} · Week ${percentage(week)}`
+   return account.stale ? `${badge} · Stale` : badge
+ }
+ 
