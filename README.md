@@ -9,7 +9,7 @@ This is an unofficial patch by `jasonstone1999` for [Codex Toolkit](https://gith
 Open OpenCode Desktop once to create its profile, then run:
 
 ```sh
-git clone https://github.com/jasonstone1999/codex-toolkit-patch.git
+git clone https://github.com/BlueMako-UK/codex-toolkit-patch.git
 cd codex-toolkit-patch
 bash install.sh
 ```
@@ -20,7 +20,7 @@ Fully quit and reopen Desktop, approve **Codex Usage** if prompted, and open an 
 
 You can also ask an OpenCode session running **on your Desktop device**:
 
-> Install or update the Codex Toolkit patch by jasonstone1999 from https://github.com/jasonstone1999/codex-toolkit-patch.
+> Install or update the Codex Toolkit patch by jasonstone1999 from https://github.com/BlueMako-UK/codex-toolkit-patch.
 
 If your chat is connected to a VPS, its terminal commands run there. Use a local session to install the Desktop patch.
 
