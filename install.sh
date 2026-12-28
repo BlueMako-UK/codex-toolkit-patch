@@ -27,6 +27,13 @@ if [[ -z "$data_dir" ]]; then
   case "$(uname -s)" in
     Linux) data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode.stable" ;;
     Darwin) data_dir="$HOME/Library/Application Support/rune-opencode.stable" ;;
+    MINGW*|MSYS*)
+      if [[ -z "${APPDATA:-}" ]]; then
+        printf 'APPDATA is not set. Set OPENCODE_DESKTOP_DATA_DIR to your Rune Desktop profile directory.\n' >&2
+        exit 1
+      fi
+      data_dir="$(cygpath -u -- "$APPDATA")/rune-opencode.stable"
+      ;;
     *)
       printf 'Set OPENCODE_DESKTOP_DATA_DIR to your Rune Desktop profile directory.\n' >&2
       exit 1

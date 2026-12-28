@@ -6,7 +6,17 @@ This is an unofficial patch by `jasonstone1999` for [Codex Toolkit](https://gith
 
 ## Install on a Desktop device
 
-Open OpenCode Desktop once to create its profile, then run:
+Open Rune-based OpenCode Desktop Stable once to create its profile.
+
+### Windows
+
+1. Install [Git for Windows](https://gitforwindows.org/).
+2. Download the [Windows installer ZIP](https://github.com/BlueMako-UK/codex-toolkit-patch/releases/latest/download/codex-toolkit-patch-windows.zip) and extract it.
+3. Run `install.cmd` from the extracted folder. The installer uses your `%APPDATA%\rune-opencode.stable` profile.
+
+If you prefer Git, clone the repository and run `.\install.cmd` from the clone in PowerShell or Command Prompt.
+
+### Linux and macOS
 
 ```sh
 git clone https://github.com/BlueMako-UK/codex-toolkit-patch.git
@@ -14,7 +24,11 @@ cd codex-toolkit-patch
 bash install.sh
 ```
 
-This targets the Rune-based OpenCode Desktop Stable profile on Linux and macOS. For Dev or another profile, set `OPENCODE_DESKTOP_DATA_DIR` to the existing profile directory (the parent of `plugins`). The installer uses Bash, Git, curl, tar, and either `sha256sum` or `shasum`.
+The shell installer uses Bash, Git, curl, tar, and either `sha256sum` or `shasum`.
+
+### After installing
+
+For Dev or another profile, set `OPENCODE_DESKTOP_DATA_DIR` to the existing profile directory (the parent of `plugins`) before running the installer.
 
 Fully quit and reopen Desktop, approve **Codex Usage** if prompted, and open an OpenAI chat.
 
@@ -32,7 +46,9 @@ The Desktop installer fetches the same pinned upstream package and installs only
 
 ## Update and roll back
 
-On each Desktop device, run `git pull --ff-only` and then `bash install.sh`. The script checks the published archive against the pinned checksum and checks that `footer.patch` applies before replacing anything. An unchanged install is left alone. Replaced copies are saved under `plugin-backups` in the Desktop profile, outside plugin discovery.
+If you installed from the Windows ZIP, download and extract the latest ZIP and run `install.cmd` again. If you cloned the repository, run `git pull --ff-only` and rerun `.\install.cmd` on Windows or `bash install.sh` on Linux and macOS.
+
+The installer checks the upstream archive against the pinned checksum and checks that `footer.patch` applies before replacing anything. An unchanged install is left alone. Replaced copies are saved under `plugin-backups` in the Desktop profile, outside plugin discovery.
 
 To roll back, quit Desktop, move the current `plugins/opencode-codex-toolkit` folder aside, and move the saved copy back there. To return to the stock GUI, move the override out of `plugins`.
 
