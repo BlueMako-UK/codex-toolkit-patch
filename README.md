@@ -1,6 +1,6 @@
 # Codex Toolkit Patch for OpenCode Desktop
 
-Moves **Codex Usage** to the bottom right of OpenCode Desktop and shows the active OpenAI account’s saved name and remaining quota: `Work · 5h 99% · Week 74%`. Click it to open the usual account switcher.
+Moves **Codex Usage** to the bottom right of OpenCode Desktop and shows the active OpenAI account’s saved name and remaining quota: `Work · 5h 99% · Week 74%`. Open the popup and click **Enable** next to another account to switch. The active account has a purple **Active** badge. Accounts that need reconnecting have a disabled **Enable** button.
 
 This is an unofficial patch by `jasonstone1999` for [Codex Toolkit](https://github.com/lubshad/opencode-codex-toolkit).
 

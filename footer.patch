@@ -33,7 +33,28 @@
      })
    }
  
-@@ -256,30 +256,27 @@
+@@ -217,9 +217,11 @@
+   }
+ 
+   async function act(target, account, redeem) {
+-    if (!current(target) || target.pending || target.error || !Server.CanWrite() ||
++    if (!current(target) || target.pending || target.error || !Server.IsLive() || !Server.CanWrite() ||
+       !target.accounts?.some(row => row.id === account.id && row.identity === account.identity && row.state === "ready")) return
++    if (!redeem && target.accounts.some(row => row.id === account.id && row.active)) return
+     target.pending = true
++    changed.Fire()
+     changed.Fire()
+     try {
+       if (redeem) {
+@@ -236,7 +238,6 @@
+       } else {
+         await rpc(target, "switchAccount", { id: account.id })
+         if (current(target)) {
+-          if (Popover.IsOpen("usage")) Popover.Close()
+           Toast.Success(`Switched to ${account.label}`)
+         }
+       }
+@@ -256,30 +257,27 @@
    }
  
    ctx.AddSlot({
@@ -74,6 +95,34 @@
        })
      },
    })
+@@ -356,6 +354,7 @@
+         } else if (live && !target.accounts && !target.error) {
+           children.push(ui.text("Loading Codex limits…", { color: "text-weak" }))
+         }
++        const activeColor = scheme === "light" ? "#6D28D9" : "#D8B4FE"
+         for (const account of target.accounts ?? []) {
+           const ready = account.state === "ready"
+           const expanded = target.openMenu === account.id
+@@ -368,12 +367,18 @@
+             ui.row({ w: "full", justify: "between", align: "center", wrap: true, gap: 6, raise: expanded }, [
+               ui.row({ gap: 8, align: "center", shrink: true }, [
+                 ui.text(account.label, { size: 13, weight: "semibold", wrap: true, shrink: true }),
+-                ...(account.active ? [ui.box({ px: 6, py: 1, border: "border-weak", radius: 8 }, [ui.text("Active", muted)])] : []),
++                ...(account.active ? [ui.box({ px: 6, py: 1, border: activeColor, radius: 8 }, [
++                  ui.text("Active", { ...muted, color: activeColor, weight: "semibold" }),
++                ])] : []),
+               ]),
+               ui.row({ align: "center", justify: "end", grow: 1, gap: 4, raise: expanded }, [
+                 ...(observed == null ? [] : [ui.text(`${account.stale ? "Stale · " : ""}Last checked ${I18n.Date(observed, "time")}`, {
+                   ...muted, help: I18n.Date(observed, "dateTime"),
+                 })]),
++                ...(!account.active ? [ui.button({
++                  text: "Enable", label: `Enable ${account.label}`, size: "small",
++                  disabled: actionsDisabled || !ready, onPress: () => act(target, account, false),
++                })] : []),
+                 ui.button({ key: menuKey, text: "⋯", label: `Actions for ${account.label}`, size: "small",
+                   variant: "ghost", pressed: expanded,
+                   onPress: () => setMenu(target, target.openMenu === account.id ? undefined : account.id) }),
 --- a/quota-display.js
 +++ b/quota-display.js
 @@ -35,13 +35,13 @@
